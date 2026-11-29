@@ -94,9 +94,10 @@ Status of the new feature: `Planned`. Increase "Nächste freie ID".
 - [ ] User has reviewed and approved the spec
 
 ## Handoff
-> "Die Spec steht. Commit und Push auf main, dann `/to-factory PROJ-X`, um sie an die Software Factory zu übergeben."
+> "Die Spec steht. `/to-factory PROJ-X` committet und pusht sie und übergibt sie an die Software Factory."
 
 ## Git Commit
+Nicht selbst committen oder pushen, das übernimmt `/to-factory`. Commit-Nachricht dort:
 ```
 docs(PROJ-X): Spec für [Feature-Name]
 ```

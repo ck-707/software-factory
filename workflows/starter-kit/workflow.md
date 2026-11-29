@@ -4,7 +4,7 @@ Basiert auf dem [AI Coding Starter Kit](https://github.com/AlexPEClub/ai-coding-
 
 ## Aufgabenteilung
 
-- **Du (lokal mit Claude Code):** Spec schreiben mit `/write-spec` (Interview), prüfen, auf den Standard-Branch pushen, mit `/to-factory` an die Factory übergeben. Die Spec ist die Basis für alles und wird von dir abgenommen.
+- **Du (lokal mit Claude Code):** Spec schreiben mit `/write-spec` (Interview), prüfen, mit `/to-factory` an die Factory übergeben (committet und pusht die Spec auf den Standard-Branch). Die Spec ist die Basis für alles und wird von dir abgenommen.
 - **Factory (auf dem Server):** Architektur, Umsetzung, QA, Pull Request.
 - **Du:** Pull Request prüfen und mergen.
 
