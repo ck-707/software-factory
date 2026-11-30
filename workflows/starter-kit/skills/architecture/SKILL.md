@@ -37,4 +37,4 @@ Use [template.md](template.md):
 
 ## After Saving
 - `features/INDEX.md` status → `Architected`
-- Commit: `docs(<PROJ-ID>): Architektur für <name> (#<issue-nr>)`
+- Commit: `docs(<Feature-ID>): Architektur für <name> (#<issue-nr>)`

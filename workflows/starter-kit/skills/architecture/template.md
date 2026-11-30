@@ -1,4 +1,4 @@
-# Design: <PROJ-ID> <Feature-Name>
+# Design: <Feature-ID> <Feature-Name>
 
 **Spec:** [spec.md](spec.md)
 

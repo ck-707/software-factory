@@ -1,4 +1,4 @@
-# PROJ-X: Feature-Name
+# PX: Feature-Name
 
 **Status:** Planned
 **Erstellt:** YYYY-MM-DD
@@ -10,7 +10,7 @@
 - Als [Nutzertyp] möchte ich [Aktion], damit [Ziel]
 
 ## Außerhalb des Umfangs
-- _Beispiel: Sortieren nach Datum (eigenes Feature, PROJ-X)_
+- _Beispiel: Sortieren nach Datum (eigenes Feature, PX)_
 
 ## Akzeptanzkriterien
 - [ ] AK-1: Angenommen [Vorbedingung], wenn [Aktion], dann [Ergebnis]

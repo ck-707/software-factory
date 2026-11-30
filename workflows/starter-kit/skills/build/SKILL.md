@@ -58,9 +58,9 @@ From `design.md` → "Backend nötig?". Backend means: database, user accounts, 
 ## Commits
 One commit per layer, e.g.:
 ```
-feat(<PROJ-ID>): Datenmodell und API für <name> (#<issue-nr>)
-feat(<PROJ-ID>): Oberfläche für <name> (#<issue-nr>)
-test(<PROJ-ID>): Tests für <name> (#<issue-nr>)
+feat(<Feature-ID>): Datenmodell und API für <name> (#<issue-nr>)
+feat(<Feature-ID>): Oberfläche für <name> (#<issue-nr>)
+test(<Feature-ID>): Tests für <name> (#<issue-nr>)
 ```
 
 ## Context Recovery

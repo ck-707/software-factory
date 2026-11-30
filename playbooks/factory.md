@@ -33,7 +33,7 @@ Ziel: eine klare Entscheidung in wenigen Minuten. **Kein Code, keine Commits, ke
 3. Entscheide: **Feature** (neues Verhalten) oder **Bug** (Verhalten weicht vom erwarteten ab).
 
 **Feature**
-- Suche die Zeile `Spec: <pfad>` im Issue oder in den Kommentaren, z. B. `Spec: features/PROJ-3-genre-sortierung/spec.md`.
+- Suche die Zeile `Spec: <pfad>` im Issue oder in den Kommentaren, z. B. `Spec: features/P3-genre-sortierung/spec.md`.
 - **Keine Spec angegeben oder Datei fehlt auf dem Standard-Branch** → ablehnen:
   `factory-report rejected "Für dieses Feature gibt es keine Spec." --question "Bitte leg die Spec lokal mit /write-spec an, pushe sie auf den Standard-Branch und schreib hier eine Zeile 'Spec: features/<ordner>/spec.md'."`
 - **Spec vorhanden:** vollständig lesen, dazu `docs/stack.md`, `docs/PRD.md`, `features/INDEX.md` und einen Blick in den bestehenden Code. Prüfe:
@@ -63,12 +63,12 @@ Danach beendest du die Arbeit.
    - Bug: Fehler reproduzieren, Test schreiben, der ihn zeigt, und rot laufen lassen.
 2. **Umsetzung:** `factory-report implementing "..."`
    - Feature: Skill `build`. Bug: Fix. Commit-Reihenfolge beim Bug: erst der rote Test, dann der Fix.
-   - Kleine, sinnvolle Commits mit Feature-ID aus der Spec, sonst Issue-Nummer: `feat(PROJ-3): ... (#12)`, `fix(#12): ...`.
+   - Kleine, sinnvolle Commits mit Feature-ID aus der Spec, sonst Issue-Nummer: `feat(P3): ... (#12)`, `fix(#12): ...`.
 3. **Tests:** `factory-report verifying "..."`
    - Skill `qa` → `qa-report.md` im Feature-Ordner (beim Bug: Ergebnis in den PR).
    - Bei sichtbaren Änderungen: Dev-Server starten (`.factory/setup.json` → `dev`), Screenshots mit `factory-screenshot`.
    - Committen, pushen, dann `factory-verify`. Schlägt etwas fehl: zurück zur Umsetzung (maximal drei Runden). Bleibt es rot: `factory-report failed "<was nicht grün wird und warum>"`.
-4. **Pull Request** gegen den Standard-Branch: `gh pr create --base "$FACTORY_DEFAULT_BRANCH" --head <branch> --title "<Typ>(<PROJ-ID oder #nummer>): <Titel>" --body-file <datei>`
+4. **Pull Request** gegen den Standard-Branch: `gh pr create --base "$FACTORY_DEFAULT_BRANCH" --head <branch> --title "<Typ>(<Feature-ID oder #nummer>): <Titel>" --body-file <datei>`
    Der PR-Text enthält in dieser Reihenfolge:
    1. `Closes #<nummer>`
    2. **Spec:** Link zur `spec.md` (bei Features)

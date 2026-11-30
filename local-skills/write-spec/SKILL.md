@@ -1,7 +1,7 @@
 ---
 name: write-spec
-description: Write a full feature spec in an interview with the user (Grill Me). Saves features/PROJ-X-name/spec.md. Use locally before handing a feature to the Software Factory.
-argument-hint: "feature name or PROJ-X ID"
+description: Write a full feature spec in an interview with the user (Grill Me). Saves features/PX-name/spec.md. Use locally before handing a feature to the Software Factory.
+argument-hint: "feature name or PX ID"
 user-invocable: true
 ---
 
@@ -21,12 +21,12 @@ Interview the user until you reach a **complete shared understanding** of the fe
 
 ## Before Starting
 1. Read `docs/PRD.md` if it exists — understand the project vision and target users
-2. Read `features/INDEX.md` — see existing features, find the next available PROJ-X ID, check for duplicates. Create it from the format below if it does not exist.
+2. Read `features/INDEX.md` — see existing features, find the next available PX ID, check for duplicates. Create it from the format below if it does not exist.
 3. Get a picture of the codebase: `git ls-files | head -100`
 
 **If no argument was provided**, ask: "Which feature would you like to spec out?" and list features with status "Roadmap" from INDEX.md.
 
-**If the feature already has a spec** (`features/PROJ-X-*/spec.md` exists): ask whether to revise it. Revisions are logged in the Decision Log.
+**If the feature already has a spec** (`features/PX-*/spec.md` exists): ask whether to revise it. Revisions are logged in the Decision Log.
 
 ## Interview Phase
 
@@ -47,7 +47,7 @@ Cover these topics through natural conversation (not as a checklist):
 
 ## Write the Spec
 
-Use [template.md](template.md). Save to `features/PROJ-X-feature-name/spec.md` (kebab-case folder).
+Use [template.md](template.md). Save to `features/PX-feature-name/spec.md` (kebab-case folder).
 
 Fill in while the interview is fresh:
 - **Out of Scope** — everything that came up but was consciously excluded. The factory needs this to know what NOT to build.
@@ -75,11 +75,11 @@ Update `features/INDEX.md`:
 ```
 # Features
 
-Nächste freie ID: PROJ-4
+Nächste freie ID: P4
 
 | ID | Feature | Status | Ordner |
 |----|---------|--------|--------|
-| PROJ-3 | Genre-Sortierung | Planned | features/PROJ-3-genre-sortierung/ |
+| P3 | Genre-Sortierung | Planned | features/P3-genre-sortierung/ |
 ```
 Status of the new feature: `Planned`. Increase "Nächste freie ID".
 
@@ -89,15 +89,15 @@ Status of the new feature: `Planned`. Increase "Nächste freie ID".
 - [ ] Edge cases documented (EC-x)
 - [ ] Out of Scope filled in
 - [ ] Product Decisions logged with rationale
-- [ ] File saved to `features/PROJ-X-feature-name/spec.md`
+- [ ] File saved to `features/PX-feature-name/spec.md`
 - [ ] `features/INDEX.md` updated
 - [ ] User has reviewed and approved the spec
 
 ## Handoff
-> "Die Spec steht. `/to-factory PROJ-X` committet und pusht sie und übergibt sie an die Software Factory."
+> "Die Spec steht. `/to-factory PX` committet und pusht sie und übergibt sie an die Software Factory."
 
 ## Git Commit
 Nicht selbst committen oder pushen, das übernimmt `/to-factory`. Commit-Nachricht dort:
 ```
-docs(PROJ-X): Spec für [Feature-Name]
+docs(PX): Spec für [Feature-Name]
 ```
