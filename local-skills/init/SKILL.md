@@ -48,7 +48,7 @@ Options: file/link from the user, a short description (colors, fonts, feel), or 
 1. **`docs/PRD.md`**: Vision, Zielgruppe, Kernfunktionen (2–3 sentences, no feature table), Erfolgskriterien, Rahmenbedingungen (incl. `Datenschutz:` and `Hosting:` lines), Nicht-Ziele.
 2. **`docs/stack.md`**: fill every line of the template. Under **Stack-Packs** list the factory packs that apply (`nextjs`, `supabase`, … — only names that exist in the Software Factory repo under `workflows/starter-kit/stacks/`; if none fits, write "keine" and put the key conventions directly under **Konventionen**).
 3. **`docs/design-system.md`**
-4. **`features/INDEX.md`**: feature map. Each feature = one testable, deployable unit (Single Responsibility). Columns: ID (`P1` …), Feature, Status `Roadmap`, Ordner (empty for now). Under the table: **Bau-Reihenfolge** with priorities and dependencies (`P0: P1 → P2 · P1: P3 (braucht P2)`). Update "Nächste freie ID".
+4. **`features/INDEX.md`**: feature map. Each feature = one testable, deployable unit (Single Responsibility). Columns: ID (`P1` …), Feature, Status `Roadmap`, Ordner (empty for now). Under the table: **Bau-Reihenfolge** with priorities and dependencies (`Prio 0: P1 → P2 · Prio 1: P3 (braucht P2)`). Update "Nächste freie ID".
    - Project setup (installing the framework, creating a database project, environment variables) is **not a feature**. You do it in the next step.
    - Login/accounts **are** a feature with real user stories, usually the first one if needed.
 
