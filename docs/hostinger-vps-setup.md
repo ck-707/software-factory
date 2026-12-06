@@ -144,6 +144,7 @@ Danach hast du in jedem Projekt diese Befehle in Claude Code (eine laufende Clau
 
 - `/init`: richtet ein Projekt ein (Produktbeschreibung, Stack, Design, Feature-Liste)
 - `/write-spec`: erarbeitet mit dir im Interview die Spezifikation für ein Feature
+- `/build-order`: zeigt, in welcher Reihenfolge die noch offenen Features gebaut werden sollten und was jeweils als Nächstes zu tun ist
 - `/to-factory`: übergibt eine fertige Spec als GitHub Issue an die Factory
 
 Die Skills sind Verknüpfungen auf diesen Ordner. Updates holst du dir mit `git pull` darin. **Verschieb oder lösch den Ordner danach nicht**, sonst findet Claude Code die Skills nicht mehr. Hast du ihn doch verschoben, führ `./scripts/install-local-skills.sh` am neuen Ort einfach noch einmal aus.
