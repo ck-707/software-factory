@@ -8,7 +8,7 @@ import { mkdtempSync, mkdirSync, readFileSync, symlinkSync, writeFileSync, lstat
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  buildPrompt, caddyConfig, humanCommentsSinceFactory, lastFactoryMarker, readJobFile, redact,
+  buildPrompt, caddyConfig, humanCommentsSinceFactory, lastFactoryMarker, modelEnv, readJobFile, redact,
   reworksSinceApproval, setFactoryLogin, writeJobFile, type Config,
 } from "./main.ts";
 
@@ -227,4 +227,12 @@ test("Fehlerkommentar enthält keine Server-Dateien und keine Tokens", async () 
     startedAt: "2026-11-11T10:00:00Z", finishedAt: "2026-11-11T10:05:00Z", exitCode: 1 });
   const posted = calls.map((x) => x.stdin).join("\n");
   assert.ok(!posted.includes("GEHEIM"));
+});
+
+// ---------- Modelle ----------
+
+test("modelEnv gibt Advisor und Subagent-Modell nur weiter, wenn gesetzt", () => {
+  assert.deepEqual(modelEnv({ model: "opus" }), ["-e", "MODEL=opus"]);
+  assert.deepEqual(modelEnv({ model: "sonnet", advisor: "opus", subagentModel: "haiku" }),
+    ["-e", "MODEL=sonnet", "-e", "ADVISOR=opus", "-e", "SUBAGENT_MODEL=haiku"]);
 });

@@ -265,7 +265,9 @@ Die Konfiguration liegt in `/etc/software-factory/config.json`. Die wichtigsten 
 | Feld | Standard | Bedeutung |
 |---|---|---|
 | `maxParallel` | `2` | Wie viele Agent-Läufe gleichzeitig laufen (Prüfung, Entwicklung, Abnahme, Verbesserung), über alle Repos zusammen |
-| `model` | `opus` | Modell für alle Agents |
+| `model` | `opus` | Hauptmodell für alle Agents |
+| `advisor` | aus | Advisor-Modell, das das Hauptmodell an Entscheidungspunkten um Rat fragt (Claude Code, experimentell). Spart nur mit günstigerem Hauptmodell, z. B. `model: "sonnet"`, `advisor: "opus"`. Zu `opus` als Hauptmodell nimmt Claude Code nur `opus` oder `fable` |
+| `subagentModel` | wie `model` | Modell für Subagents, z. B. `haiku` |
 | `jobTimeoutMinutes` | `90` | Danach wird ein Lauf abgebrochen |
 | `containerMemory` | `3g` | Arbeitsspeicher pro Agent-Container |
 | `preview.max` | `1` | Gleichzeitige Vorschauen |
