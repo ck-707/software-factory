@@ -15,7 +15,13 @@ Argument (optional): eine Prio-Stufe aus der Bau-Reihenfolge (z. B. `Prio 0`), u
 
 ## Schritt 1: Feature-Karte lesen
 
-Lies `features/INDEX.md`. Fehlt die Datei: abbrechen mit „Keine Feature-Karte gefunden. Erst `/init`.“
+**Immer den Stand von GitHub lesen, nicht die lokale Kopie.** Die Factory pflegt INDEX.md und Specs in ihren PRs, lokal ist das oft veraltet.
+- `git fetch -q origin`, Standard-Branch: `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name`
+- Dateien von dort lesen: `git show origin/<standard-branch>:features/INDEX.md` (Specs genauso, Ordnerliste mit `git ls-tree --name-only origin/<standard-branch> features/`)
+- Ist der lokale Branch hinter GitHub (`git status -sb`), das am Ende in einem Satz erwähnen. Nicht selbst pullen.
+- Klappt `git fetch` nicht: lokale Dateien lesen und sagen, dass der Stand veraltet sein kann.
+
+Fehlt `features/INDEX.md`: abbrechen mit „Keine Feature-Karte gefunden. Erst `/init`.“
 
 Daraus entnehmen:
 - **Tabelle:** ID, Feature-Name (Kurzform: Text vor dem ersten Doppelpunkt), Status, Ordner.
