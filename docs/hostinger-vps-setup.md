@@ -268,6 +268,7 @@ Die Konfiguration liegt in `/etc/software-factory/config.json`. Die wichtigsten 
 | `model` | `opus` | Hauptmodell für alle Agents |
 | `advisor` | aus | Advisor-Modell, das das Hauptmodell an Entscheidungspunkten um Rat fragt (Claude Code, experimentell). Spart nur mit günstigerem Hauptmodell, z. B. `model: "sonnet"`, `advisor: "opus"`. Zu `opus` als Hauptmodell nimmt Claude Code nur `opus` oder `fable` |
 | `subagentModel` | wie `model` | Modell für Subagents, z. B. `haiku` |
+| `graphify` | `false` | Versuch: Jeder Job baut vor dem Start einen Codegraphen mit [graphify](https://github.com/Graphify-Labs/graphify) (nur Code, offline, ohne KI-Modell, ca. 10 s), den der Agent abfragen kann |
 | `jobTimeoutMinutes` | `90` | Danach wird ein Lauf abgebrochen |
 | `containerMemory` | `3g` | Arbeitsspeicher pro Agent-Container |
 | `preview.max` | `1` | Gleichzeitige Vorschauen |
