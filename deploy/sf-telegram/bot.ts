@@ -18,6 +18,7 @@ const NOTIFY: Record<string, string> = {
   unresolved: "⚠️ Review mit offenen Punkten",
   failed: "❌ Fehlgeschlagen",
   rejected: "🚫 Spec abgelehnt",
+  limit: "⏸️ Nutzungslimit erreicht",
 };
 
 type State = { chatId?: number; pairCode?: string; offset?: number; msgMap: Record<string, { repo: string; issue: number }> };
@@ -101,6 +102,8 @@ async function notify(ev: any) {
     if (c) last = clean(c.body);
   } catch (e) { log("gh:error", { error: String(e) }); }
   if (ev.status === "failed" && ev.problem && !last.includes(ev.problem)) last = `${ev.problem}\n\n${last}`;
+  // Der Pause-Kommentar ist beim Lesen evtl. noch nicht da: Neustart-Zeit kommt aus dem Ereignis
+  if (ev.status === "limit") last = `Die Factory pausiert und startet den Lauf automatisch neu: ${ev.resume ?? "nach dem Reset"}. Du musst nichts tun.`;
   const pr = await prInfo(ev.repo, ev.issue);
   const links = [
     pr?.preview ? `🔗 Vorschau: ${pr.preview}` : "",

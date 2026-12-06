@@ -149,6 +149,7 @@ import { finish } from "./main.ts";
 
 type Call = { cmd: string[]; stdin: string };
 const calls: Call[] = [];
+let mockOut: (cmd: string[]) => string | undefined = () => undefined;
 let headSha = "abc1234";
 (globalThis as any).Bun = {
   spawn(cmd: string[], opts: any) {
@@ -158,6 +159,8 @@ let headSha = "abc1234";
     if (cmd[0] === "gh" && cmd[1] === "issue" && cmd[2] === "view") out = JSON.stringify(issue([]));
     if (cmd[0] === "gh" && cmd[1] === "api" && String(cmd[2]).includes("/git/ref/heads/")) out = headSha + "\n";
     if (cmd[0] === "gh" && cmd[1] === "pr" && cmd[2] === "diff") out = "src/app/page.tsx\n";
+    const override = mockOut(cmd);
+    if (override !== undefined) out = override;
     return {
       stdout: new Blob([out]).stream(), stderr: new Blob([""]).stream(), kill() {},
       exited: (async () => { if (opts.stdin instanceof Blob) call.stdin = await opts.stdin.text(); return 0; })(),
@@ -227,6 +230,87 @@ test("Fehlerkommentar enthält keine Server-Dateien und keine Tokens", async () 
     startedAt: "2026-11-11T10:00:00Z", finishedAt: "2026-11-11T10:05:00Z", exitCode: 1 });
   const posted = calls.map((x) => x.stdin).join("\n");
   assert.ok(!posted.includes("GEHEIM"));
+});
+
+// ---------- Nutzungslimit ----------
+
+import { limitUntil, parseLimitReset, tickRepo } from "./main.ts";
+
+test("parseLimitReset liest die Reset-Zeit aus den Limit-Meldungen", () => {
+  const now = Date.parse("2026-12-02T10:02:52Z");
+  assert.equal(parseLimitReset("You've hit your 5-hour limit · resets 1:20pm (UTC)", now), Date.parse("2026-12-02T13:20:00Z"));
+  // Uhrzeit heute schon vorbei → morgen
+  assert.equal(parseLimitReset("You've hit your 5-hour limit · resets 9am (UTC)", now), Date.parse("2026-12-03T09:00:00Z"));
+  // Zeitzone (Winterzeit: UTC+1) und Datum beim Wochenlimit
+  assert.equal(parseLimitReset("You've hit your limit · resets 3pm (Europe/Berlin)", now), Date.parse("2026-12-02T14:00:00Z"));
+  assert.equal(parseLimitReset("You've hit your weekly limit · resets Dec 9, 5am (Europe/Berlin)", now), Date.parse("2026-12-09T04:00:00Z"));
+  // Älteres Format mit Unix-Zeit
+  assert.equal(parseLimitReset("Claude AI usage limit reached|1764684000", now), 1764684000 * 1000);
+  // Limit ohne lesbare Zeit → in einer Stunde erneut versuchen
+  assert.equal(parseLimitReset("API Error: 429 {\"type\":\"rate_limit_error\"}", now), now + 60 * 60_000);
+});
+
+test("parseLimitReset erkennt normale Texte nicht als Limit", () => {
+  assert.equal(parseLimitReset("Rate limiting für den Login eingebaut, Limit 5 pro Minute."), null);
+  assert.equal(parseLimitReset("Der Lauf hat kein Ergebnis gemeldet."), null);
+});
+
+test("Lauf am Nutzungslimit: Pause statt Fehlschlag, Neustart vorgemerkt", async () => {
+  const config = cfg();
+  const dir = join(config.dataDir, "jobs", "a__b__7");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "claude.jsonl"), result({ result: "You've hit your 5-hour limit · resets 1:20pm (UTC)", is_error: true }));
+  calls.length = 0;
+  await finish(config, { name: "sf-a-b-7", repo: "a/b", issue: 7, phase: "accept", mode: "new", running: false,
+    startedAt: "2026-11-11T10:00:00Z", finishedAt: "2026-11-11T10:05:00Z", exitCode: 1 });
+  const metric = JSON.parse(readFileSync(join(config.dataDir, "metrics.jsonl"), "utf8").trim());
+  assert.equal(metric.status, "limit");
+  const posted = calls.find((x) => x.cmd[1] === "issue" && x.cmd[2] === "comment")?.stdin ?? "";
+  assert.ok(posted.includes("software-factory:paused:accept"));
+  assert.ok(posted.includes("Automatischer Neustart"));
+  assert.ok(!calls.some((x) => x.cmd.includes("factory:failed")), "kein Label factory:failed");
+  const state = JSON.parse(readFileSync(join(config.dataDir, "state", "a__b__7.json"), "utf8"));
+  assert.equal(state.paused.phase, "accept");
+  assert.ok(limitUntil(config) > Date.now());
+});
+
+test("Zeitüberschreitung bleibt ein Fehlschlag, auch wenn ein Limit im Text steht", async () => {
+  const r = await finishRun("build", { "claude.jsonl": result({ result: "You've hit your 5-hour limit · resets 1:20pm (UTC)" }) }, 137, "Zeitlimit von 90 Minuten überschritten.");
+  assert.equal(r.metric.status, "failed");
+  assert.ok(r.failedComment.includes("Zeitlimit"));
+});
+
+async function tickPaused(until: string) {
+  const config = cfg({ repos: ["a/b"] });
+  mkdirSync(join(config.dataDir, "state"), { recursive: true });
+  writeFileSync(join(config.dataDir, "state", "a__b__7.json"), JSON.stringify({ paused: { phase: "build", mode: "new", until } }));
+  const working = { ...issue([c("alex", "<!-- software-factory:paused:build -->\nPause")]), labels: [{ name: "factory" }, { name: "factory:working" }] };
+  mockOut = (cmd) => {
+    if (cmd[0] === "gh" && cmd[1] === "issue" && cmd[2] === "list") return JSON.stringify(cmd.includes("open") ? [working] : []);
+    if (cmd[0] === "gh" && cmd[1] === "pr" && cmd[2] === "list") return "[]";
+    return undefined;
+  };
+  calls.length = 0;
+  const slots = { free: 1 };
+  try { await tickRepo(config, "a/b", [], slots); } finally { mockOut = () => undefined; }
+  const run = calls.find((x) => x.cmd[0] === "docker" && x.cmd[1] === "run");
+  const state = JSON.parse(readFileSync(join(config.dataDir, "state", "a__b__7.json"), "utf8"));
+  return { run, state, slots };
+}
+
+test("Nach dem Reset startet der unterbrochene Lauf automatisch neu", async () => {
+  const r = await tickPaused(new Date(Date.now() - 60_000).toISOString());
+  assert.ok(r.run, "docker run wurde aufgerufen");
+  assert.ok(r.run!.cmd.includes("sf.phase=build"));
+  assert.ok(r.run!.cmd.includes("sf.mode=retry"));
+  assert.equal(r.state.paused, undefined);
+  assert.equal(r.slots.free, 0);
+});
+
+test("Vor dem Reset bleibt der Lauf pausiert", async () => {
+  const r = await tickPaused(new Date(Date.now() + 3_600_000).toISOString());
+  assert.equal(r.run, undefined);
+  assert.ok(r.state.paused);
 });
 
 // ---------- Modelle ----------
