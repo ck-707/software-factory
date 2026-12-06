@@ -38,6 +38,8 @@ export type Config = {
   improve?: { everyDays?: number };
   /** Vorschau pro PR mit Passwortschutz (Nutzer "factory"). Mit domain über HTTPS, sonst http://<host>:<4000+slot> */
   preview?: { host: string; domain?: string; password: string; max?: number; memory?: string };
+  /** Zeitzone für Uhrzeiten in Kommentaren (z. B. automatischer Neustart nach dem Nutzungslimit). Standard: Europe/Berlin */
+  timeZone?: string;
 };
 
 /** Modell-Einstellungen für einen Job-Container (nur gesetzte Werte) */
@@ -156,9 +158,84 @@ export function redact(text: string): string {
     .replace(/(CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY|GH_TOKEN|GITHUB_TOKEN)=\S+/g, "$1=[entfernt]");
 }
 
+// ---------- Nutzungslimit von Claude ----------
+// Ein Lauf, der am Nutzungslimit (5-Stunden- oder Wochenlimit, Rate Limit) scheitert, ist kein Fehlschlag:
+// Die Factory pausiert, bis das Limit zurückgesetzt ist, und startet den Lauf dann selbst neu.
+
+const LIMIT_TEXT = /you['’]ve hit your [\w -]{0,30}limit|usage limit reached|limit reached\s*[·∙•|]|\brate_limit_error\b/i;
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+/** Wartezeit, wenn die Meldung keine Uhrzeit nennt */
+const LIMIT_FALLBACK_MS = 60 * 60_000;
+/** Puffer nach dem genannten Zeitpunkt, damit das Limit sicher zurückgesetzt ist */
+const LIMIT_MARGIN_MS = 2 * 60_000;
+
+function tzParts(t: number, tz: string) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+    timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
+  }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+  return { y: +p.year, mo: +p.month, d: +p.day, h: +p.hour % 24, mi: +p.minute, s: +p.second };
+}
+/** Wanduhrzeit in einer Zeitzone → Zeitstempel (Tag darf überlaufen, z. B. d+1) */
+function zonedToUtc(y: number, mo: number, d: number, h: number, mi: number, tz: string): number {
+  const want = Date.UTC(y, mo - 1, d, h, mi);
+  let guess = want;
+  for (let i = 0; i < 2; i++) {
+    const p = tzParts(guess, tz);
+    guess += want - Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi, p.s);
+  }
+  return guess;
+}
+
+/**
+ * Erkennt eine Limit-Meldung von Claude Code und liefert, wann das Limit zurückgesetzt wird (ms).
+ * null = keine Limit-Meldung. Ohne lesbare Uhrzeit: in einer Stunde erneut versuchen.
+ * Beispiele: "You've hit your 5-hour limit · resets 1:20pm (UTC)", "… · resets Dec 9, 5am (Europe/Berlin)",
+ * "Claude AI usage limit reached|1733150400".
+ */
+export function parseLimitReset(text: string, now = Date.now()): number | null {
+  if (!LIMIT_TEXT.test(text)) return null;
+  const epoch = text.match(/limit reached\|(\d{10})\b/i);
+  if (epoch) return Number(epoch[1]) * 1000;
+  const m = text.match(/resets\s+(?:([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+)?(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:\(([^)]+)\))?/i);
+  if (!m) return now + LIMIT_FALLBACK_MS;
+  let tz = (m[6] ?? "UTC").trim();
+  try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); } catch { tz = "UTC"; }
+  let h = Number(m[3]);
+  const mi = Number(m[4] ?? 0);
+  if (m[5]) h = (h % 12) + (m[5].toLowerCase() === "pm" ? 12 : 0);
+  if (h > 23 || mi > 59) return now + LIMIT_FALLBACK_MS;
+  const today = tzParts(now, tz);
+  let at: number;
+  if (m[1]) {
+    const mo = MONTHS.indexOf(m[1].toLowerCase()) + 1;
+    if (!mo) return now + LIMIT_FALLBACK_MS;
+    at = zonedToUtc(today.y, mo, Number(m[2]), h, mi, tz);
+    if (at < now - 86_400_000) at = zonedToUtc(today.y + 1, mo, Number(m[2]), h, mi, tz); // Jahreswechsel
+  } else {
+    at = zonedToUtc(today.y, today.mo, today.d, h, mi, tz);
+    if (at <= now) at = zonedToUtc(today.y, today.mo, today.d + 1, h, mi, tz);
+  }
+  if (!Number.isFinite(at) || at - now > 8 * 86_400_000) return now + LIMIT_FALLBACK_MS;
+  return at;
+}
+
+/** Bis wann die Factory wegen des Nutzungslimits keine neuen Läufe startet (gilt für alle Repos). */
+const limitFile = (cfg: Config) => join(cfg.dataDir, "limit-until");
+export function limitUntil(cfg: Config): number {
+  try { return Date.parse(readFileSync(limitFile(cfg), "utf8").trim()) || 0; } catch { return 0; }
+}
+function setLimitUntil(cfg: Config, until: number) {
+  if (until <= limitUntil(cfg)) return;
+  mkdirSync(cfg.dataDir, { recursive: true });
+  writeFileSync(limitFile(cfg), new Date(until).toISOString());
+}
+const formatTime = (cfg: Config, t: number) =>
+  new Date(t).toLocaleString("de-DE", { timeZone: cfg.timeZone ?? "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
 // ---------- Dauerhafter Zustand pro Issue (nur für den Runner) ----------
 
-type IssueState = { lostRetries?: number };
+/** paused: Lauf wurde vom Nutzungslimit unterbrochen und startet ab `until` automatisch neu */
+type IssueState = { lostRetries?: number; paused?: { phase: Phase; mode: Mode; until: string } };
 const stateFile = (cfg: Config, repo: string, n: number) => join(cfg.dataDir, "state", `${repo.replace("/", "__")}__${n}.json`);
 function getState(cfg: Config, repo: string, n: number): IssueState {
   try { return JSON.parse(readFileSync(stateFile(cfg, repo, n), "utf8")); } catch { return {}; }
@@ -439,14 +516,20 @@ async function finish(cfg: Config, c: Container, reason?: string) {
   if (!problem && (c.exitCode !== 0 || result.is_error)) problem = `Claude Code wurde mit einem Fehler beendet (Exit-Code ${c.exitCode}).`;
   if (!problem && c.phase === "build" && status.status === "accepting") problem = await checkBuild(c.repo, c.issue, dir, status.pr);
   const ended = !problem;
-  const metricStatus = ended ? (status.status === "review" && status.unresolved ? "unresolved" : status.status) : "failed";
+  const errTail = redact(readJobFile(join(dir, "claude.err"), 1500) ?? "");
+  // Am Nutzungslimit gescheitert (nicht vom Runner beendet)? Dann pausieren statt Fehlschlag.
+  const resultText = typeof result.result === "string" ? result.result : "";
+  const resetAt = !ended && !reason ? parseLimitReset(`${resultText}\n${errTail}`) : null;
+  const resumeAt = resetAt !== null ? Math.max(resetAt, Date.now()) + LIMIT_MARGIN_MS : null;
+  if (resumeAt !== null) problem = "Nutzungslimit von Claude erreicht.";
+  const metricStatus = ended ? (status.status === "review" && status.unresolved ? "unresolved" : status.status) : resumeAt !== null ? "limit" : "failed";
 
   log("job:finished", {
     repo: c.repo, issue: c.issue, phase: c.phase, exitCode: c.exitCode, status: metricStatus, problem,
+    ...(resumeAt !== null ? { resume: formatTime(cfg, resumeAt) } : {}),
     minutes: result.duration_ms ? Math.round(result.duration_ms / 60000) : null,
     turns: result.num_turns ?? null, costUsd: result.total_cost_usd ?? null,
   });
-  const errTail = redact(readJobFile(join(dir, "claude.err"), 1500) ?? "");
   // Kurze Zusammenfassung des Laufs dauerhaft festhalten: Grundlage für den Verbesserungs-Lauf
   try {
     const runsDir = join(cfg.dataDir, "runs");
@@ -469,6 +552,17 @@ async function finish(cfg: Config, c: Container, reason?: string) {
 
   if (ended) {
     setState(cfg, c.repo, c.issue, {});
+  } else if (resumeAt !== null) {
+    // Status (Label/Board) bleibt in der laufenden Phase, der Runner startet den Lauf nach dem Reset selbst neu
+    setLimitUntil(cfg, resumeAt);
+    setState(cfg, c.repo, c.issue, { ...getState(cfg, c.repo, c.issue), paused: { phase: c.phase, mode: c.mode as Mode, until: new Date(resumeAt).toISOString() } });
+    const detail = redact(resultText || errTail).replace(/```/g, "'''").trim().slice(-500);
+    await comment(c.repo, c.issue, `paused:${c.phase}`,
+      `### ⏸️ Nutzungslimit erreicht, die Factory macht eine Pause\n\n` +
+      `Der Lauf wurde vom Nutzungslimit von Claude unterbrochen. Das ist kein Fehler im Projekt.\n\n` +
+      `**Automatischer Neustart:** ${formatTime(cfg, resumeAt)} (sobald das Limit zurückgesetzt ist). Bis dahin startet die Factory keine neuen Läufe.\n\n` +
+      (detail ? "Meldung:\n```\n" + detail + "\n```\n\n" : "") +
+      `_Du musst nichts tun._`);
   } else {
     let detail = typeof result.result === "string" ? result.result.slice(-1500) : "";
     if (!detail) detail = errTail.slice(-800);
@@ -717,6 +811,28 @@ async function tickRepo(cfg: Config, repo: string, containers: Container[], slot
     await syncBoard(cfg, issue.url, current);
     if (current === "done") continue;
 
+    // Vom Nutzungslimit unterbrochen: nach dem Reset denselben Lauf neu starten (kein Fehlschlag, kein verlorener Job)
+    const paused = getState(cfg, repo, issue.number).paused;
+    if (paused) {
+      if (Date.now() < Date.parse(paused.until) || slots.free <= 0) continue;
+      const mode: Mode = paused.mode === "new" ? "retry" : paused.mode;
+      const prUrl = paused.phase === "accept" || mode === "rework" || mode === "change-request"
+        ? (await findPr(repo, issue.number, "open"))?.url : undefined;
+      const { paused: _, ...rest } = getState(cfg, repo, issue.number);
+      setState(cfg, repo, issue.number, rest);
+      log("job:resumed", { repo, issue: issue.number, phase: paused.phase, mode });
+      if (paused.phase === "accept") {
+        const reworks = reworksSinceApproval(issue);
+        const last = reworks >= cfg.maxReworks;
+        await launch(cfg, repo, issue, "accept", mode, prUrl,
+          `Abnahme-Runde: ${reworks + 1}${last ? " (letzte Runde: keine Rückgabe mehr. Bestanden → accepted, sonst unresolved)" : ""}. Der vorige Versuch wurde vom Nutzungslimit unterbrochen.`);
+      } else {
+        await launch(cfg, repo, issue, paused.phase, mode, prUrl, "Der vorige Versuch wurde vom Nutzungslimit unterbrochen. Prüfe zuerst, was davon schon im Repo bzw. Branch steht.");
+      }
+      slots.free--;
+      continue;
+    }
+
     // Was als Nächstes zu tun ist
     let phase: Phase | null = null;
     let mode: Mode = "new";
@@ -782,6 +898,8 @@ async function tick(cfg: Config) {
   containers = (await listContainers()).filter((c) => c.running);
   const improving = await improveRunning(cfg);
   const slots = { free: cfg.maxParallel - containers.length - (improving ? 1 : 0) };
+  // Nutzungslimit erreicht: bis zum Reset keine neuen Läufe (Merges, Board und Vorschauen laufen weiter)
+  if (Date.now() < limitUntil(cfg)) slots.free = 0;
 
   // Ein fehlerhaftes Repo darf die anderen nicht blockieren
   for (const repo of cfg.repos) {
@@ -822,6 +940,6 @@ async function main() {
   }
 }
 
-export { finish, tick }; // für Tests
+export { finish, tick, tickRepo }; // für Tests
 
 if ((import.meta as any).main) main();
