@@ -19,6 +19,8 @@ export type Config = {
   advisor?: string;
   /** Modell für Subagents (z. B. "haiku"). Standard: wie das Hauptmodell */
   subagentModel?: string;
+  /** Versuch: Codegraph mit graphify pro Job bauen (offline, nur Code). Standard: aus */
+  graphify?: boolean;
   workflow: string;
   pollSeconds: number;
   jobTimeoutMinutes: number;
@@ -390,7 +392,8 @@ async function launch(cfg: Config, repo: string, issue: Issue, phase: Phase, mod
     "--label", "software-factory=1", "--label", `sf.repo=${repo}`, "--label", `sf.issue=${issue.number}`, "--label", `sf.phase=${phase}`, "--label", `sf.mode=${mode}`,
     ...agentLimits(cfg),
     "-e", `REPO=${repo}`, "-e", `ISSUE=${issue.number}`, "-e", `BRANCH=factory/${issue.number}`,
-    ...modelEnv(cfg), "-e", `WORKFLOW=${cfg.workflow}`, "-e", `PHASE=${phase}`,
+    ...modelEnv(cfg), ...(cfg.graphify ? ["-e", "GRAPHIFY=1"] : []),
+    "-e", `WORKFLOW=${cfg.workflow}`, "-e", `PHASE=${phase}`,
     "-e", "GH_TOKEN", "-e", authVar, // Werte kommen aus der Umgebung, nicht aus der Kommandozeile
     "-v", `${dir}:/work`, ...scenarioMount,
     await imageFor(cfg, repo),
@@ -461,7 +464,7 @@ async function finish(cfg: Config, c: Container, reason?: string) {
     t: new Date().toISOString(), repo: c.repo, issue: c.issue, phase: c.phase, mode: c.mode,
     status: metricStatus, exitCode: c.exitCode, seconds: Number.isFinite(seconds) ? seconds : null,
     turns: result.num_turns ?? null, costUsd: result.total_cost_usd ?? null, model: cfg.model,
-    advisor: cfg.advisor ?? null, subagentModel: cfg.subagentModel ?? null,
+    advisor: cfg.advisor ?? null, subagentModel: cfg.subagentModel ?? null, graphify: cfg.graphify === true,
   }) + "\n");
 
   if (ended) {

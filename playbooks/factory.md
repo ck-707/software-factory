@@ -12,6 +12,12 @@ Deine Umgebung:
 - `gh` ist eingeloggt. `REPO`, `ISSUE` und `PHASE` sind als Umgebungsvariablen gesetzt.
 - Werkzeuge: `factory-report`, `factory-verify`, `factory-screenshot`.
 - Der Entwicklungs-Workflow steht in `/factory/workflows/<workflow>/workflow.md`, die Skills dazu sind installiert.
+- **Codegraph (nur wenn `graphify-out/graph.json` im Repo liegt):** ein Graph aller Funktionen, Komponenten, Tabellen und Migrationen und wie sie zusammenhängen. Nutze ihn, bevor du Bestehendes änderst, statt viele Dateien zu durchsuchen:
+  - `graphify explain "<Name>"`: wo etwas definiert ist und wer es aufruft oder importiert
+  - `graphify path "<A>" "<B>"`: wie zwei Dinge zusammenhängen
+  - `graphify query "<Code-Begriffe>"`: Umfeld zu Bezeichnern (englische Code-Namen, keine Sätze)
+  - Nach größeren eigenen Änderungen `graphify update .`, damit der Graph aktuell bleibt.
+  Der Graph sieht nur Code, keine Texte. Was er zeigt, prüfst du im Code nach, bevor du dich darauf verlässt. `graphify-out/` nie committen (ist ausgeschlossen).
 
 ## Feste Regeln (immer)
 

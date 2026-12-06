@@ -33,6 +33,8 @@ RUN curl -fsSL https://claude.ai/install.sh | bash
 # Python-Projekte: uv (verwaltet Python-Versionen und Pakete selbst)
 RUN curl -LsSf https://astral.sh/uv/install.sh | sh
 ENV PATH=/home/pwuser/.local/bin:$PATH
+# Codegraph (optional pro Job, Config "graphify": true). Feste Version, offizielles PyPI-Paket "graphifyy".
+RUN uv tool install "graphifyy[sql]==0.9.127"
 
 WORKDIR /work
 ENTRYPOINT ["/factory/entrypoint.sh"]

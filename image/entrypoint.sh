@@ -49,6 +49,18 @@ if [ "$PHASE" != "check" ] && [ -f .factory/setup.json ]; then
   fi
 fi
 
+# Codegraph (Versuch, Config "graphify": true): nur Code, offline, ohne KI-Modell. Landet nie in einem Commit.
+if [ "${GRAPHIFY:-}" = "1" ]; then
+  export GRAPHIFY_BACKEND=none GRAPHIFY_QUERY_LOG_DISABLE=1
+  grep -qx "graphify-out/" .git/info/exclude 2>/dev/null || echo "graphify-out/" >> .git/info/exclude
+  if graphify extract . --code-only > /work/graphify.log 2>&1; then
+    log "Codegraph gebaut: $(grep -o '[0-9]* nodes, [0-9]* edges' /work/graphify.log | tail -1)"
+  else
+    log "Codegraph fehlgeschlagen (siehe /work/graphify.log), Job läuft ohne"
+    rm -rf graphify-out
+  fi
+fi
+
 export FACTORY_DEFAULT_BRANCH="$DEFAULT_BRANCH"
 source /usr/local/bin/factory-models
 log "Starte Claude Code ($MODEL, Phase: $PHASE, Workflow: $WORKFLOW) für $REPO#$ISSUE auf $BRANCH"
