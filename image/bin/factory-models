@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Modell-Einstellungen für Claude Code im Job-Container. Mit "source" einbinden (setzt Umgebungsvariablen).
+#   ADVISOR         Advisor-Modell (z. B. opus): landet als advisorModel in ~/.claude/settings.json
+#   SUBAGENT_MODEL  Modell für Subagents (z. B. haiku): CLAUDE_CODE_SUBAGENT_MODEL
+# Fehlen sie, bleibt alles wie bisher (nur MODEL).
+
+SETTINGS="$HOME/.claude/settings.json"
+mkdir -p "$HOME/.claude"
+[ -s "$SETTINGS" ] || echo '{}' > "$SETTINGS"
+if [ -n "${ADVISOR:-}" ]; then
+  jq --arg a "$ADVISOR" '.advisorModel = $a' "$SETTINGS" > "$SETTINGS.tmp" && mv "$SETTINGS.tmp" "$SETTINGS"
+else
+  jq 'del(.advisorModel)' "$SETTINGS" > "$SETTINGS.tmp" && mv "$SETTINGS.tmp" "$SETTINGS"
+fi
+if [ -n "${SUBAGENT_MODEL:-}" ]; then
+  export CLAUDE_CODE_SUBAGENT_MODEL="$SUBAGENT_MODEL"
+fi
+echo "[factory] Modelle: Haupt ${MODEL:-?}, Advisor ${ADVISOR:-aus}, Subagents ${SUBAGENT_MODEL:-wie Haupt}"

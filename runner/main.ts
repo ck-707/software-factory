@@ -15,6 +15,10 @@ export type Config = {
   /** Wie viele Agent-Läufe gleichzeitig, über alle Phasen und Repos (Prüfung, Bau, Abnahme, Verbesserung) */
   maxParallel: number;
   model: string;
+  /** Advisor-Modell, das das Hauptmodell an Entscheidungspunkten um Rat fragt (z. B. "opus" zu model "sonnet"). Standard: aus */
+  advisor?: string;
+  /** Modell für Subagents (z. B. "haiku"). Standard: wie das Hauptmodell */
+  subagentModel?: string;
   workflow: string;
   pollSeconds: number;
   jobTimeoutMinutes: number;
@@ -33,6 +37,15 @@ export type Config = {
   /** Vorschau pro PR mit Passwortschutz (Nutzer "factory"). Mit domain über HTTPS, sonst http://<host>:<4000+slot> */
   preview?: { host: string; domain?: string; password: string; max?: number; memory?: string };
 };
+
+/** Modell-Einstellungen für einen Job-Container (nur gesetzte Werte) */
+export function modelEnv(cfg: Pick<Config, "model" | "advisor" | "subagentModel">): string[] {
+  return [
+    "-e", `MODEL=${cfg.model}`,
+    ...(cfg.advisor ? ["-e", `ADVISOR=${cfg.advisor}`] : []),
+    ...(cfg.subagentModel ? ["-e", `SUBAGENT_MODEL=${cfg.subagentModel}`] : []),
+  ];
+}
 
 type Comment = { author: { login: string } | null; body: string; createdAt: string };
 type Issue = { number: number; title: string; body: string; url: string; labels: { name: string }[]; comments: Comment[] };
@@ -377,7 +390,7 @@ async function launch(cfg: Config, repo: string, issue: Issue, phase: Phase, mod
     "--label", "software-factory=1", "--label", `sf.repo=${repo}`, "--label", `sf.issue=${issue.number}`, "--label", `sf.phase=${phase}`, "--label", `sf.mode=${mode}`,
     ...agentLimits(cfg),
     "-e", `REPO=${repo}`, "-e", `ISSUE=${issue.number}`, "-e", `BRANCH=factory/${issue.number}`,
-    "-e", `MODEL=${cfg.model}`, "-e", `WORKFLOW=${cfg.workflow}`, "-e", `PHASE=${phase}`,
+    ...modelEnv(cfg), "-e", `WORKFLOW=${cfg.workflow}`, "-e", `PHASE=${phase}`,
     "-e", "GH_TOKEN", "-e", authVar, // Werte kommen aus der Umgebung, nicht aus der Kommandozeile
     "-v", `${dir}:/work`, ...scenarioMount,
     await imageFor(cfg, repo),
@@ -448,6 +461,7 @@ async function finish(cfg: Config, c: Container, reason?: string) {
     t: new Date().toISOString(), repo: c.repo, issue: c.issue, phase: c.phase, mode: c.mode,
     status: metricStatus, exitCode: c.exitCode, seconds: Number.isFinite(seconds) ? seconds : null,
     turns: result.num_turns ?? null, costUsd: result.total_cost_usd ?? null, model: cfg.model,
+    advisor: cfg.advisor ?? null, subagentModel: cfg.subagentModel ?? null,
   }) + "\n");
 
   if (ended) {
@@ -632,7 +646,7 @@ async function maybeImprove(cfg: Config, freeSlots: number) {
   const authVar = process.env.CLAUDE_CODE_OAUTH_TOKEN ? "CLAUDE_CODE_OAUTH_TOKEN" : "ANTHROPIC_API_KEY";
   await docker(["run", "-d", "--name", "sf-improve", "--label", "sf.improve=1",
     ...agentLimits(cfg),
-    "-e", `REPO=${cfg.factoryRepo}`, "-e", `MODEL=${cfg.model}`, "-e", "GH_TOKEN", "-e", authVar,
+    "-e", `REPO=${cfg.factoryRepo}`, ...modelEnv(cfg), "-e", "GH_TOKEN", "-e", authVar,
     "-v", `${work}:/work`, "-v", `${runs}:/data/runs:ro`, "-v", `${metrics}:/data/metrics.jsonl:ro`,
     "--entrypoint", "/factory/improve.sh", cfg.image], { GH_TOKEN: ghToken });
   log("improve:started", { repo: cfg.factoryRepo });
