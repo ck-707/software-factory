@@ -26,6 +26,12 @@ Run the checks from `.factory/setup.json` (and E2E tests if the stack has them).
 ### 2. Test every acceptance criterion
 Start the dev server (`.factory/setup.json` → `dev`) on a free port, test each AK-x and EC-x and mark pass/fail. Test at 375px and 1440px for UI features.
 
+Zusätzlich, bevor ein AK auf ✅ steht:
+- **Wörtlicher Abgleich:** Zitiere den AK-Text und vergleiche ihn mit dem tatsächlich beobachteten Wert (im Browser oder direkt gegen die Funktion). Ein grüner Test reicht nicht: prüfe, ob der Test selbst das verlangte Verhalten erwartet, besonders bei Leer- und Anfangszuständen.
+- **Alle Einstiegspunkte:** Verlangt ein AK eine Meldung oder Sperre, löse sie über jeden Weg aus, der die Aktion erlaubt, nicht nur über den Hauptweg.
+- **Konsole und Server-Log:** Auf jeder neuen oder übergreifend betroffenen Seite (auch abgemeldet) muss die Dev-Konsole frei von Fehlern und Hydration-Warnungen sein. Das ist kein „nicht blockierend“-Hinweis, sondern ein Fehler.
+- **Lange Wörter bei 375px:** Nutzertext mit 50+ Zeichen ohne Leerzeichen darf nicht zu horizontalem Scrollen führen, normale Namen dürfen nicht mitten im Wort brechen.
+
 ### 3. Security check (think like an attacker)
 - Can user X see or change user Y's data?
 - Input injection (XSS via text fields, SQL via inputs)
