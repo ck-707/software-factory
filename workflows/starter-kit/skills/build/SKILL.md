@@ -36,6 +36,8 @@ From `design.md` → "Backend nötig?". Backend means: database, user accounts, 
 - Design: apply `docs/design-system.md` if it exists. If not, follow the look of the existing pages. Do not ask about design. Note visual choices as assumptions.
 - Every view needs: loading state, error state, empty state
 - Responsive (375px / 768px / 1440px), semantic HTML, labels, keyboard usable
+- Von Nutzern eingegebene Texte (Namen, Notizen, Adressen) können lange Wörter ohne Leerzeichen enthalten. Container mit Nutzertext brauchen `min-w-0` und Umbruch (`break-words` / `overflow-wrap:anywhere`), damit bei 375px kein horizontales Scrollen entsteht. Normale Namen dürfen dabei nicht mitten im Wort getrennt werden: nach jeder Layout-Korrektur beide Fälle prüfen (60 × „X“ und ein normaler Name wie „Schwimmhalle Nord“)
+- Jede Meldung, die die Spec verlangt (Fehler, Hinweis „gibt es bereits“, Bestätigung), muss in **jedem** Dialog/Formular erscheinen, das die Aktion auslösen kann, nicht nur im ersten. Prüfe pro AK alle Einstiegspunkte (Anlegen, Bearbeiten, Verknüpfen, Verlegen, Wiederaufnehmen …)
 
 ## Step 4: Wire Up
 - Connect the UI to the real data source from Step 2 (or local storage per design)
@@ -44,6 +46,7 @@ From `design.md` → "Backend nötig?". Backend means: database, user accounts, 
 
 ## Step 5: Tests
 - Unit tests for non-trivial logic (hooks, utilities, validation), co-located next to the source file
+- Leite den erwarteten Wert eines Tests aus dem Text der Spec ab (AK-x wörtlich), nie aus dem, was der Code gerade liefert. Wenn ein Test ein Verhalten festhält, das der Spec widerspricht, ist der Code falsch, nicht der Test
 - Run the project's tests (as defined in `.factory/setup.json` → `checks`) until green
 
 ## Checklist (before handing over to QA)
@@ -51,6 +54,8 @@ From `design.md` → "Backend nötig?". Backend means: database, user accounts, 
 - [ ] Existing components reused, no duplicates
 - [ ] Loading, error and empty states exist
 - [ ] Backend (if any): migrations, RLS, validation, auth checks, integration tests
+- [ ] Jeder Test-Erwartungswert stimmt wörtlich mit dem AK-Text überein (Randfälle wie „vor Spielbeginn“/„leer“ eingeschlossen)
+- [ ] Dev-Server gestartet, alle neuen und alle von einer übergreifenden Änderung (Layout, Sprache, gemeinsame Helfer) betroffenen Seiten geladen: keine Fehler oder Warnungen in Browser-Konsole und Server-Log (z. B. Hydration, Next.js „uncached data“)
 - [ ] Lint, typecheck, tests and build pass locally
 - [ ] `features/INDEX.md` status is `In Progress`
 - [ ] Short implementation notes added at the end of `design.md` ("Umsetzung": what was built, deviations from the plan and why)
