@@ -19,6 +19,19 @@ Interview the user until you reach a **complete shared understanding** of the fe
 - **Explore before asking** — if a question can be answered by reading the codebase, read it first
 - **No fixed question limit** — stop when you truly understand the feature, not after N questions
 
+## Step 0: Sync with GitHub (before anything else)
+The factory merges its PRs on GitHub (code, `features/INDEX.md`, specs). A local copy that is behind leads to wrong IDs, outdated statuses and push conflicts in `/to-factory`. So bring the local repo up to date **before reading anything**. Do this without asking; it is part of the command.
+
+1. `git fetch origin`. Default branch: `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name` (fallback: `git symbolic-ref --short refs/remotes/origin/HEAD`).
+2. **Wrong branch** (`git branch --show-current` is not the default branch): stop and tell the user which branch is checked out. Do not switch branches yourself. Specs are written on the default branch.
+3. `git status -sb` and `git status --porcelain`:
+   - **Up to date:** say so in one line and continue.
+   - **Behind, no local commits:** `git pull --ff-only origin <default-branch>`. Uncommitted local files (e.g. a spec in progress) are fine as long as GitHub did not change the same files. Git refuses otherwise.
+   - **Local commits that are not on GitHub (ahead or diverged):** do not merge, rebase or push. List them (`git log --oneline origin/<default-branch>..HEAD`) and stop. The user decides.
+   - **Pull refused** (local changes would be overwritten, conflict): show git's message and the affected files, then stop. Never use `--force`, `reset`, `stash` or `checkout --` to get around it.
+4. After a successful pull, report in one line what came in (`git log --oneline ORIG_HEAD..HEAD | head`), e.g. „Lokal aktualisiert: 9 neue Commits, u. a. Merge #23 (P11)“.
+5. If `git fetch` fails (offline, no access): say that the local state may be outdated and ask whether to continue anyway.
+
 ## Before Starting
 1. Read `docs/PRD.md` if it exists — understand the project vision and target users
 2. Read `features/INDEX.md` — see existing features, find the next available PX ID, check for duplicates. Create it from the format below if it does not exist.
